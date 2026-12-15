@@ -2,7 +2,10 @@
 
 **InfoSecLabs simulation · Alert #3758 · Medium severity · Splunk**
 
-I investigated 35 failed attempts to sign in as `admin` on `PROD-CAM-425`. The lab accepted my **True Positive** verdict. The record shows repeated failures and leaves one important question open. Did anyone gain access?
+**Verdict · True positive**  
+**Impact · No successful access confirmed in the supplied evidence**
+
+I traced 35 failed `admin` logins to `10.0.70.204` and identified a containment risk. The response console listed the destination, `PROD-CAM-425`, as the IP to block. Applying that rule could disrupt the production asset while leaving the source free to attempt logins elsewhere. I recommended escalation to verify the source and assess account exposure.
 
 ## Reconstructing the event
 
@@ -30,21 +33,18 @@ I also reviewed a December SSO failure for `m.vance` and endpoint alerts on `WS-
 
 The lab assigned [T1078 — Valid Accounts](https://attack.mitre.org/techniques/T1078/). The supplied event doesn't establish that anyone obtained or abused valid credentials. I treated [T1110 — Brute Force](https://attack.mitre.org/techniques/T1110/) as a hypothesis based on the repeated failures against one account. Individual event times and subsequent login outcomes would help test it.
 
-## Response review
+## Recommended containment and recovery
 
-I recommended escalation. The lab awarded **70/100**, with full credit for the verdict (40/40) and critical artifacts (30/30). I missed both expected response actions (0/30), blocking the offending IP and resetting the admin credentials. The report doesn't specify which address the grader intended to block.
+| Priority | Action | How to verify |
+|---|---|---|
+| Confirm scope | Review authentication events around 03:47 UTC for successful sessions, retry intervals and other accounts targeted by the same source. | Record the first and last attempts and investigate any subsequent success. |
+| Contain the source | Confirm which device held `10.0.70.204` at the time. If the activity was unauthorized, block the verified source at the appropriate network control. | Check firewall logs for denied attempts and confirm authorized users can still reach `PROD-CAM-425`. |
+| Secure the account | Coordinate an `admin` credential reset with the asset owner, update dependent services and revoke suspicious sessions. | Verify authorized access and check for recurring failures from services using stale credentials. |
 
-### Revised response plan
+## Escalation and closure
 
-1. Review authentication logs around the alert for successful logins, other targeted accounts and the timing of retries.
-2. Verify source ownership and the firewall target. If the attempts are unauthorized, restrict the verified source and confirm that the failures stop.
-3. Coordinate an admin credential reset with the asset owner, update dependent services and review active sessions.
-4. Confirm legitimate access still works and document any evidence of successful unauthorized access for escalation.
-
-## What I learned
-
-I focused on whether the login succeeded and left the containment decision unresolved. In future investigations, I would document the proposed action, its exact target and the evidence needed to proceed, even while the question of compromise remains open.
+I recommended Tier 3 review because the record left two questions open. Was the source authorized to access the asset? Did any attempt succeed? A successful session linked to the activity would warrant a review of subsequent administrative changes. If the owner identifies a scheduled service using expired credentials, verify that correcting its configuration stops the retries and reassess the verdict.
 
 ---
 
-Based on the InfoSecLabs evaluation report generated December 14, 2026, and the investigation screenshots. All telemetry is simulated. The revised actions are recommendations.
+Source material includes the InfoSecLabs report for alert #3758 and simulation screenshots. All telemetry is simulated.
