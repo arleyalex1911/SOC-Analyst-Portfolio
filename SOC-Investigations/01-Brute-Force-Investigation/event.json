@@ -1,0 +1,9 @@
+{
+  "dst_ip": "10.0.70.198",
+  "src_ip": "10.0.70.204",
+  "hostname": "PROD-CAM-425",
+  "username": "admin",
+  "timestamp": "2026-07-10T03:47:18Z",
+  "event_type": "login_failure",
+  "failed_attempts": 35
+}
