@@ -1,50 +1,39 @@
-# Investigating 35 failed logins to a production admin account
+# Investigating 35 failed admin logins
 
-**InfoSecLabs simulation · Alert #3758 · Medium severity · Splunk**
+[Portfolio](../../README.md) · [Raw event](event.json) · InfoSecLabs alert #3758 · Medium severity
 
-**Verdict · True positive**  
-**Impact · No successful access confirmed in the supplied evidence**
+**Verdict: True positive in the simulation.** I recommended escalation. The record confirms repeated failures against `admin` and leaves the question of successful access open.
 
-I traced 35 failed `admin` logins to `10.0.70.204` and identified a containment risk. The response console listed the destination, `PROD-CAM-425`, as the IP to block. Applying that rule could disrupt the production asset while leaving the source free to attempt logins elsewhere. I recommended escalation to verify the source and assess account exposure.
+## What the log showed
 
-## Reconstructing the event
+On July 10, 2026 at 03:47:18 UTC, Splunk recorded 35 failed attempts from `10.0.70.204` against `PROD-CAM-425` at `10.0.70.198`.
 
-| Evidence | Finding |
-|---|---|
-| Recorded time | July 10, 2026 at 03:47:18 UTC |
-| Source | `10.0.70.204` |
-| Destination | `10.0.70.198` · `PROD-CAM-425` |
-| Account and outcome | `admin` · 35 failures |
-| Additional indicator in the lab report | `203.0.113.80` |
+![InfoSecLabs Splunk record showing source .204, destination .198 and 35 failed attempts](splunk-alert-3758.png)
 
-The [authentication record](event.json) gives one timestamp for 35 failures. I could count the attempts, but I couldn't calculate their frequency or rule out a service retrying an outdated password.
+The count caught my attention. The more important detail for triage was that all 35 attempts shared a single summary timestamp. I couldn’t tell whether they happened seconds apart or followed the schedule of a service retrying an old password.
 
-## Which IP should be blocked?
+## Why I questioned the block
 
-I compared the raw event, the lab's reputation result and the response screen. Each pointed to a different address.
+In the upper-right **Block IP/Domain** option below, the suggested address ends in `.198`. Compare that with the `dst_ip` field above. It’s the system receiving the login attempts.
 
-- The authentication log identified `10.0.70.204` as the source. I would check which device held that address at the event time and whether it ran an authorized task.
-- The lab flagged `203.0.113.80` for previous brute-force reports. I found no record linking that address to the July login failures.
-- The blocking option displayed `10.0.70.198`, the destination. Blocking it could disrupt the asset receiving the attempts.
+![InfoSecLabs response console with 10.0.70.198 listed under Block IP/Domain](response-options.png)
 
-I also reviewed a December SSO failure for `m.vance` and endpoint alerts on `WS-FIN-04`. I excluded them from the July incident timeline because I couldn't establish a shared account, host or session.
+*The screen shows the available actions before selection. The target displayed here is the reason I would verify the rule before applying it.*
 
-## ATT&CK assessment
+A third address, `203.0.113.80`, appeared in the lab’s reputation results. The lab flagged previous brute-force activity, but I couldn’t link that address to the July event. My first follow-up would be to identify the device assigned `10.0.70.204` at the time.
 
-The lab assigned [T1078 — Valid Accounts](https://attack.mitre.org/techniques/T1078/). The supplied event doesn't establish that anyone obtained or abused valid credentials. I treated [T1110 — Brute Force](https://attack.mitre.org/techniques/T1110/) as a hypothesis based on the repeated failures against one account. Individual event times and subsequent login outcomes would help test it.
+## What I left out of the timeline
+
+Searching for the source IP returned a December SSO failure for `m.vance`. The results table showed `10.0.70.204` as the source, while the expanded record listed `10.0.12.5`. The dates and accounts also differed. I excluded that event and the alerts on `WS-FIN-04` because I couldn’t establish a shared session or host with the July failures.
+
+The lab tagged the case [T1078 · Valid Accounts](https://attack.mitre.org/techniques/T1078/). I would investigate [T1110 · Brute Force](https://attack.mitre.org/techniques/T1110/) as a possibility. A username in a failed login doesn’t establish that someone used valid credentials.
 
 ## Recommended containment and recovery
 
-| Priority | Action | How to verify |
-|---|---|---|
-| Confirm scope | Review authentication events around 03:47 UTC for successful sessions, retry intervals and other accounts targeted by the same source. | Record the first and last attempts and investigate any subsequent success. |
-| Contain the source | Confirm which device held `10.0.70.204` at the time. If the activity was unauthorized, block the verified source at the appropriate network control. | Check firewall logs for denied attempts and confirm authorized users can still reach `PROD-CAM-425`. |
-| Secure the account | Coordinate an `admin` credential reset with the asset owner, update dependent services and revoke suspicious sessions. | Verify authorized access and check for recurring failures from services using stale credentials. |
+1. **Verify the source.** Check address assignment records and ask the device owner about scheduled tasks. Review individual login events around 03:47 UTC for retry intervals, other targeted accounts and successful sessions.
+2. **If the attempts were unauthorized, restrict the verified source.** Check the firewall logs and confirm that authorized users can still reach the destination.
+3. **Coordinate an admin credential reset with the asset owner.** Identify dependent services, update their stored credentials and review active sessions. If a suspicious login succeeded, examine subsequent administrative changes.
 
-## Escalation and closure
+I would revisit the verdict if the owner could match the failures to an authorized task and show that updating its credentials stopped the retries.
 
-I recommended Tier 3 review because the record left two questions open. Was the source authorized to access the asset? Did any attempt succeed? A successful session linked to the activity would warrant a review of subsequent administrative changes. If the owner identifies a scheduled service using expired credentials, verify that correcting its configuration stops the retries and reassess the verdict.
-
----
-
-Source material includes the InfoSecLabs report for alert #3758 and simulation screenshots. All telemetry is simulated.
+*Source: InfoSecLabs simulation #3758, investigation screenshots and evaluation report. The response steps above are recommendations.*
